@@ -1,13 +1,16 @@
 #pragma once
 
 
+#include <core/Pointer.hpp>
+
+
 class Misc
 {
 public:
-    void OnPreWorldUpdate(void* gameEventQueue, void* gameActionQueue);
-    void OnUpdateHudFlow();
-    
-    void OnRenderMenu();
+    void HandleGameStateIO(Core::Pointer gameEventQueue, Core::Pointer gameActionQueue);
+    void UpdateHUD();
+
+    void RenderMenu();
 
 private:
     bool m_PauseSimulation = false;

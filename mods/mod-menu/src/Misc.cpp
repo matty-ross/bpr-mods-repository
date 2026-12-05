@@ -1,34 +1,38 @@
+#include <vendor/imgui.hpp>
+
+#include <core/Pointer.hpp>
+#include <bpr/GameActions.hpp>
+
 #include "Misc.hpp"
-
-#include "vendor/imgui.hpp"
-
-#include "bpr-sdk/GameActions.hpp"
-#include "core/Pointer.hpp"
 
 
 namespace BPR
 {
-    // void __thiscall BrnGui::RaceMainHudState::OnEnter()
+    /*
+        void __thiscall BrnGui::RaceMainHudState::OnEnter()
+    */
     static void RaceMainHudState_OnEnter()
     {
         __asm
         {
             mov ecx, dword ptr ds:[0x013FC8E0]
             mov ecx, dword ptr [ecx + 0x7FABBC]
-            
+
             mov eax, 0x00ABC890
             call eax
         }
     }
 
-    // void __thiscall BrnGui::RaceMainHudState::OnLeave()
+    /*
+        void __thiscall BrnGui::RaceMainHudState::OnLeave()
+    */
     static void RaceMainHudState_OnLeave()
     {
         __asm
         {
             mov ecx, dword ptr ds:[0x013FC8E0]
             mov ecx, dword ptr [ecx + 0x7FABBC]
-            
+
             mov eax, 0x00ABC4D0
             call eax
         }
@@ -36,15 +40,15 @@ namespace BPR
 }
 
 
-void Misc::OnPreWorldUpdate(
-    void* gameEventQueue, // BrnGameState::GameStateModuleIO::GameEventQueue*
-    void* gameActionQueue // BrnGameState::GameStateModuleIO::BaseGameActionQueue<13312>*
+void Misc::HandleGameStateIO(
+    Core::Pointer gameEventQueue, // BrnGameState::GameStateModuleIO::GameEventQueue*
+    Core::Pointer gameActionQueue // BrnGameState::GameStateModuleIO::BaseGameActionQueue<13312>*
 )
 {
     if (m_PauseSimulation)
     {
         BPR::GameAction_PauseSimulation gameAction = {};
-        BPR::GameActionQueue_AddGameAction(gameActionQueue, &gameAction, gameAction.ID, sizeof(gameAction));
+        BPR::GameActionQueue_AddGameAction(gameActionQueue.GetPointer(), &gameAction, gameAction.ID, sizeof(gameAction));
 
         m_PauseSimulation = false;
     }
@@ -52,20 +56,20 @@ void Misc::OnPreWorldUpdate(
     if (m_UnpauseSimulation)
     {
         BPR::GameAction_UnpauseSimulation gameAction = {};
-        BPR::GameActionQueue_AddGameAction(gameActionQueue, &gameAction, gameAction.ID, sizeof(gameAction));
+        BPR::GameActionQueue_AddGameAction(gameActionQueue.GetPointer(), &gameAction, gameAction.ID, sizeof(gameAction));
 
         m_UnpauseSimulation = false;
     }
 }
 
-void Misc::OnUpdateHudFlow()
+void Misc::UpdateHUD()
 {
     if (m_HideHUD)
     {
         BPR::RaceMainHudState_OnLeave();
         m_HideHUD = false;
     }
-    
+
     if (m_ShowHUD)
     {
         BPR::RaceMainHudState_OnEnter();
@@ -73,7 +77,7 @@ void Misc::OnUpdateHudFlow()
     }
 }
 
-void Misc::OnRenderMenu()
+void Misc::RenderMenu()
 {
     if (ImGui::CollapsingHeader("Misc"))
     {
@@ -124,7 +128,7 @@ void Misc::OnRenderMenu()
 
         {
             bool& crashWhenFatal = gameModule.at(0x1E1364).as<bool>();
-            
+
             if (ImGui::Checkbox("Crash when Off-Road", &crashWhenFatal))
             {
                 Core::Pointer(0x0140AA9F).as<bool>() = crashWhenFatal;
