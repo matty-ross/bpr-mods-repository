@@ -1,18 +1,18 @@
-#include "Environment.hpp"
-
 #include <algorithm>
 
-#include "vendor/imgui.hpp"
+#include <vendor/imgui.hpp>
 
-#include "core/Pointer.hpp"
+#include <core/Pointer.hpp>
+
+#include "Environment.hpp"
 
 
-void Environment::OnRenderMenu()
+void Environment::RenderMenu()
 {
     if (ImGui::CollapsingHeader("Environment"))
     {
         Core::Pointer gameModule = Core::Pointer(0x013FC8E0).deref(); // BrnGame::BrnGameModule*
-        
+
         {
             ImGui::SeparatorText("Traffic Density");
 
@@ -25,20 +25,14 @@ void Environment::OnRenderMenu()
 
             if (ImGui::Button("Change##time-of-day"))
             {
-                gameModule.at(0x6E477C).as<int32_t>() = m_TimeOfDayHours * 3600 + m_TimeOfDayMinutes * 60;
-                gameModule.at(0x6E4780).as<float>() = 0.0f;
-                gameModule.at(0x6E478C).as<int32_t>() = 5;
-                gameModule.at(0x6E4790).as<float>() = 0.0f;
-                gameModule.at(0x6E47BE).as<bool>() = true;
-                gameModule.at(0x6E47B4).as<int32_t>() = 5;
-                gameModule.at(0x6E47A8).as<int32_t>() = 1;
+                ChangeTimeOfDay(m_TimeOfDayHours * 3600 + m_TimeOfDayMinutes * 60, 5);
             }
-            
+
             ImGui::SameLine();
-            
+
             if (ImGui::Button("Reset##time-of-day"))
             {
-                gameModule.at(0x6E47BD).as<bool>() = false;
+                ResetTimeOfDay();
             }
 
             if (ImGui::InputInt("Hours", &m_TimeOfDayHours))
@@ -54,13 +48,7 @@ void Environment::OnRenderMenu()
 
             if (ImGui::SliderInt("In Seconds", &m_TimeOfDayInSeconds, 0, 86400, "%d", ImGuiSliderFlags_AlwaysClamp))
             {
-                gameModule.at(0x6E477C).as<int32_t>() = m_TimeOfDayInSeconds;
-                gameModule.at(0x6E4780).as<float>() = 0.0f;
-                gameModule.at(0x6E478C).as<int32_t>() = 0;
-                gameModule.at(0x6E4790).as<float>() = 0.0f;
-                gameModule.at(0x6E47BE).as<bool>() = true;
-                gameModule.at(0x6E47B4).as<int32_t>() = 5;
-                gameModule.at(0x6E47A8).as<int32_t>() = 1;
+                ChangeTimeOfDay(m_TimeOfDayInSeconds, 0);
             }
         }
 
@@ -69,15 +57,14 @@ void Environment::OnRenderMenu()
 
             if (ImGui::Button("Change##weather"))
             {
-                gameModule.at(0x6E4834).as<float>() = 5.0f;
-                gameModule.at(0x6E4828).as<int32_t>() = 4;
+                ChangeWeather();
             }
-            
+
             ImGui::SameLine();
-            
+
             if (ImGui::Button("Reset##weather"))
             {
-                gameModule.at(0x6E4828).as<int32_t>() = 2;
+                ResetWeather();
             }
 
             static constexpr const char* weatherTypes[] =
@@ -87,7 +74,42 @@ void Environment::OnRenderMenu()
                 "Foggy",
                 "Junkyard",
             };
-            ImGui::Combo("Weather Type", &gameModule.at(0x6E4838).as<int32_t>(), weatherTypes, IM_ARRAYSIZE(weatherTypes));
+            ImGui::Combo("Weather Type", &gameModule.at(0x6E4838).as<int32_t>(), weatherTypes, IM_COUNTOF(weatherTypes));
         }
     }
+}
+
+void Environment::ChangeTimeOfDay(int seconds, int duration) const
+{
+    Core::Pointer gameModule = Core::Pointer(0x013FC8E0).deref(); // BrnGame::BrnGameModule*
+
+    gameModule.at(0x6E477C).as<int32_t>() = seconds;
+    gameModule.at(0x6E4780).as<float>() = 0.0f;
+    gameModule.at(0x6E478C).as<int32_t>() = duration;
+    gameModule.at(0x6E4790).as<float>() = 0.0f;
+    gameModule.at(0x6E47BE).as<bool>() = true;
+    gameModule.at(0x6E47B4).as<int32_t>() = 5;
+    gameModule.at(0x6E47A8).as<int32_t>() = 1;
+}
+
+void Environment::ResetTimeOfDay() const
+{
+    Core::Pointer gameModule = Core::Pointer(0x013FC8E0).deref(); // BrnGame::BrnGameModule*
+
+    gameModule.at(0x6E47BD).as<bool>() = false;
+}
+
+void Environment::ChangeWeather() const
+{
+    Core::Pointer gameModule = Core::Pointer(0x013FC8E0).deref(); // BrnGame::BrnGameModule*
+
+    gameModule.at(0x6E4834).as<float>() = 5.0f;
+    gameModule.at(0x6E4828).as<int32_t>() = 4;
+}
+
+void Environment::ResetWeather() const
+{
+    Core::Pointer gameModule = Core::Pointer(0x013FC8E0).deref(); // BrnGame::BrnGameModule*
+
+    gameModule.at(0x6E4828).as<int32_t>() = 2;
 }

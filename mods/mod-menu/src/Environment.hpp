@@ -4,7 +4,13 @@
 class Environment
 {
 public:
-    void OnRenderMenu();
+    void RenderMenu();
+
+private:
+    void ChangeTimeOfDay(int seconds, int duration) const;
+    void ResetTimeOfDay() const;
+    void ChangeWeather() const;
+    void ResetWeather() const;
 
 private:
     int m_TimeOfDayHours = 0;
