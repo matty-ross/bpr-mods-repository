@@ -1,9 +1,12 @@
 #pragma once
 
 
+#include <cstdint>
 #include <string>
 #include <vector>
 #include <DirectXMath.h>
+
+#include <core/Pointer.hpp>
 
 #include "CustomColorsFile.hpp"
 
@@ -14,11 +17,11 @@ public:
     VehicleManager(CustomColorsFile& customColorsFile);
 
 public:
-    void OnDoUpdate();
-    void OnPreWorldUpdate(void* gameEventQueue, void* gameActionQueue);
-    void OnUpdateActiveRaceVehicleColors();
+    void Load();
 
-    void OnRenderMenu();
+    void HandleGameStateIO(Core::Pointer gameEventQueue, Core::Pointer gameActionQueue);
+
+    void RenderMenu();
 
     void LoadVehicles();
     void LoadWheels();
@@ -37,8 +40,10 @@ private:
     };
 
 private:
-    void OverrideCurrentColorFromCustomColor(const CustomColor& customColor);
-    void AddCurrentColorToCustomColorsFile(const char* name);
+    void OverrideHoverMode();
+    void OverrideColor();
+    void SetOverriddenColorFromCustomColor(const CustomColorsFile::CustomColor& customColor);
+    void AddOverriddenColorToCustomColorsFile(const char* name);
 
 private:
     CustomColorsFile& m_CustomColorsFile;
@@ -46,7 +51,7 @@ private:
     std::vector<Vehicle> m_Vehicles;
     bool m_ChangeVehicle = false;
     uint64_t m_NewVehicleID = 0;
-    
+
     std::vector<Wheel> m_Wheels;
     bool m_ChangeWheel = false;
     uint64_t m_NewWheelID = 0;
