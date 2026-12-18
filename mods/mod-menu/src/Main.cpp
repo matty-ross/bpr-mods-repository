@@ -12,11 +12,11 @@ BOOL WINAPI DllMain(
     switch (fdwReason)
     {
     case DLL_PROCESS_ATTACH:
-        ModMenu::Get().OnProcessAttach();
+        ModMenu::Get().Load();
         break;
 
     case DLL_PROCESS_DETACH:
-        ModMenu::Get().OnProcessDetach();
+        ModMenu::Get().Unload();
         break;
     }
 

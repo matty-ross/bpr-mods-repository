@@ -1,13 +1,8 @@
 #pragma once
 
 
-#include <Windows.h>
-
-#include "core/Path.hpp"
-#include "core/Logger.hpp"
-#include "core/Patch.hpp"
-#include "mod-manager/DetourHookManager.hpp"
-#include "mod-manager/ImGuiManager.hpp"
+#include <core/Path.hpp>
+#include <core/Logger.hpp>
 
 #include "CustomColorsFile.hpp"
 #include "Misc.hpp"
@@ -24,48 +19,30 @@ public:
     static ModMenu& Get();
 
 public:
-    void OnProcessAttach();
-    void OnProcessDetach();
-
-private:
     void Load();
     void Unload();
 
-    void OnDoUpdate();
-    void OnPreWorldUpdate(void* gameEventQueue, void* gameActionQueue);
-    void OnUpdateHudFlow();
-    void OnUpdateActiveRaceVehicleColors();
+private:
+    void DeferredLoad();
 
-    void OnRenderMenu();
+    void RenderMenu();
 
 private:
-    static void DetourDoUpdate();
-    static void DetourPreWorldUpdate();
-    static void DetourUpdateHudFlow();
-    static void DetourUpdateActiveRaceVehicleColors();
-    static void DetourCheckSwitchableBoost();
+    static constexpr char k_Name[] = "Mod Menu";
+    static constexpr char k_Version[] = "2.0.0";
+    static constexpr char k_Author[] = "PISros0724 (Matty)";
+    static constexpr char k_DirectoryPath[] = "mod-menu\\";
 
-private:
     static ModMenu s_Instance;
 
 private:
-    Core::Path m_ConfigDirectory;
     Core::Logger m_Logger;
+
+    Core::Path m_ConfigDirectoryPath;
 
     CustomColorsFile m_CustomColorsFile;
 
     Misc m_Misc;
     Environment m_Environment;
     VehicleManager m_VehicleManager;
-
-    Core::Patch m_PatchOnEventUpdateWeather;
-    DetourHook m_DetourDoUpdate;
-    DetourHook m_DetourPreWorldUpdate;
-    DetourHook m_DetourUpdateHudFlow;
-    DetourHook m_DetourUpdateActiveRaceVehicleColors;
-    DetourHook m_DetourCheckSwitchableBoost;
-
-    ImGuiMenu m_Menu;
-
-    HANDLE m_LoadThreadHandle = NULL;
 };
