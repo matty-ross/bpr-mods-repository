@@ -61,14 +61,14 @@ namespace BPR
 
 
 static std::string CreateVehicleName(
-    Core::Pointer vehicleData, // BrnResource::VehicleListEntry*
+    Core::Pointer vehicleListEntry, // BrnResource::VehicleListEntry*
     std::map<uint64_t, int>& colorLiveries,
     std::map<uint64_t, int>& communityLiveries
 )
 {
-    uint64_t vehicleID = vehicleData.at(0x0).as<uint64_t>();
-    uint64_t parentVehicleID = vehicleData.at(0x8).as<uint64_t>();
-    uint8_t liveryType = vehicleData.at(0xFD).as<uint8_t>();
+    uint64_t vehicleID = vehicleListEntry.at(0x0).as<uint64_t>();
+    uint64_t parentVehicleID = vehicleListEntry.at(0x8).as<uint64_t>();
+    uint8_t liveryType = vehicleListEntry.at(0xFD).as<uint8_t>();
 
     auto getVehicleID = [&]() -> std::string
     {
@@ -80,7 +80,7 @@ static std::string CreateVehicleName(
 
         return id;
     };
-    
+
     auto getVehicleManufacturer = [&]() -> std::string
     {
         int32_t vehicleManufacturer = BPR::ManufacturersIcon_GetVehicleManufacturer((parentVehicleID != 0) ? parentVehicleID : vehicleID);
@@ -99,27 +99,27 @@ static std::string CreateVehicleName(
 
         return "";
     };
-    
+
     auto getVehicleName = [&]() -> std::string
     {
         char vehicleNameStringID[32] = "CAR_CAPS_";
         BPR::CgsID_Uncompress((liveryType == 2 || parentVehicleID == 0) ? vehicleID : parentVehicleID, vehicleNameStringID + 9);
         const char* vehicleName = BPR::LanguageManager_FindString(vehicleNameStringID);
-        
-        return (vehicleName != nullptr) ? vehicleName : vehicleData.at(0x30).as<char[64]>();
+
+        return (vehicleName != nullptr) ? vehicleName : vehicleListEntry.at(0x30).as<char[64]>();
     };
 
     auto getVehicleLivery = [&]() -> std::string
     {
         char livery[16] = {};
-        
+
         switch (liveryType)
         {
         case 0:
         case 2:
             sprintf_s(livery, " Finish %d", ++colorLiveries[vehicleID]);
             return livery;
-            
+
         case 1:
             sprintf_s(livery, " Finish %d", ++colorLiveries[parentVehicleID]);
             return livery;
@@ -127,10 +127,10 @@ static std::string CreateVehicleName(
         case 5:
             sprintf_s(livery, " Community %d", ++communityLiveries[parentVehicleID]);
             return livery;
-        
+
         case 3:
             return " Platinum";
-        
+
         case 4:
             return " Gold";
         }
@@ -142,11 +142,11 @@ static std::string CreateVehicleName(
 }
 
 static std::string CreateWheelName(
-    Core::Pointer wheelData // BrnResource::WheelListEntry*
+    Core::Pointer wheelListEntry // BrnResource::WheelListEntry*
 )
 {
-    uint64_t wheelID = wheelData.at(0x0).as<uint64_t>();
-    
+    uint64_t wheelID = wheelListEntry.at(0x0).as<uint64_t>();
+
     auto getWheelID = [&]() -> std::string
     {
         char stringWheelID[13] = {};
@@ -160,9 +160,9 @@ static std::string CreateWheelName(
 
     auto getWheelName = [&]() -> std::string
     {
-        return wheelData.at(0x8).as<char[64]>();
+        return wheelListEntry.at(0x8).as<char[64]>();
     };
-    
+
     return getWheelID() + getWheelName();
 }
 
@@ -184,22 +184,22 @@ static bool CanResetPlayerVehicle()
         17, // Online Stunt Run Co-Op
     };
 
-    int32_t currentGameModeType = Core::Pointer(0x013FC8E0).deref().at(0x69D58C).as<int32_t>();
-    for (int32_t disallowedGameModeType : disallowedGameModeTypes)
+    Core::Pointer gameModule = Core::Pointer(0x013FC8E0).deref(); // BrnGame::BrnGameModule*
+
+    int32_t currentGameModeType = gameModule.at(0x69D58C).as<int32_t>();
+    auto it = std::find(std::begin(disallowedGameModeTypes), std::end(disallowedGameModeTypes), currentGameModeType);
+    if (it != std::end(disallowedGameModeTypes))
     {
-        if (currentGameModeType == disallowedGameModeType)
-        {
-            return false;
-        }
+        return false;
     }
 
-    bool isChallengeTimerRunning = Core::Pointer(0x013FC8E0).deref().at(0x6A4104).as<bool>();
+    bool isChallengeTimerRunning = gameModule.at(0x6A4104).as<bool>();
     if (isChallengeTimerRunning)
     {
         return false;
     }
 
-    void* currentFreeburnGame = Core::Pointer(0x013FC8E0).deref().at(0x6EBE50).as<void*>();
+    void* currentFreeburnGame = gameModule.at(0x6EBE50).as<void*>();
     if (currentFreeburnGame != nullptr)
     {
         return false;
@@ -227,17 +227,17 @@ void VehicleManager::HandleGameStateIO(
     Core::Pointer gameModule = Core::Pointer(0x013FC8E0).deref(); // BrnGame::BrnGameModule*
     Core::Pointer playerActiveRaceVehicle = GetPlayerActiveRaceVehicle(); // BrnWorld::ActiveRaceCar*
     Core::Pointer playerRaceVehicle = playerActiveRaceVehicle.at(0x7C0).as<void*>(); // BrnWorld::RaceCar*
-    Core::Pointer vehicleData = BPR::VehicleList_GetVehicleData(playerRaceVehicle.at(0x68).as<uint64_t>()); // BrnResource::VehicleListEntry*
+    Core::Pointer vehicleListEntry = BPR::VehicleList_GetVehicleData(playerRaceVehicle.at(0x68).as<uint64_t>()); // BrnResource::VehicleListEntry*
     int32_t playerVehicleIndex = gameModule.at(0x40C28).as<int32_t>();
-    
+
     if (m_ChangeVehicle)
     {
         BPR::GameEvent_ChangePlayerVehicle gameEvent =
         {
-            .VehicleID         = m_NewVehicleID,
-            .WheelID           = 0,
+            .VehicleID = m_NewVehicleID,
+            .WheelID = 0,
             .ResetPlayerCamera = true,
-            .KeepResetSection  = true,
+            .KeepResetSection = true,
         };
         BPR::GameEventQueue_AddGameEvent(gameEventQueue.GetPointer(), &gameEvent, gameEvent.ID, sizeof(gameEvent));
 
@@ -249,10 +249,10 @@ void VehicleManager::HandleGameStateIO(
     {
         BPR::GameEvent_ChangePlayerVehicle gameEvent =
         {
-            .VehicleID         = playerRaceVehicle.at(0x68).as<uint64_t>(),
-            .WheelID           = m_NewWheelID,
+            .VehicleID = playerRaceVehicle.at(0x68).as<uint64_t>(),
+            .WheelID = m_NewWheelID,
             .ResetPlayerCamera = true,
-            .KeepResetSection  = true,
+            .KeepResetSection = true,
         };
         BPR::GameEventQueue_AddGameEvent(gameEventQueue.GetPointer(), &gameEvent, gameEvent.ID, sizeof(gameEvent));
 
@@ -264,21 +264,21 @@ void VehicleManager::HandleGameStateIO(
     {
         BPR::GameAction_ResetPlayerVehicle gameAction =
         {
-            .Position                     = { 0.0f, 0.0f, 0.0f, 0.0f },
-            .Direction                    = { 0.0f, 0.0f, 0.0f, 0.0f },
-            .VehicleID                    = playerRaceVehicle.at(0x68).as<uint64_t>(),
-            .WheelID                      = playerRaceVehicle.at(0x70).as<uint64_t>(),
-            .PlayerScoringIndex           = 8,
-            .DeformationAmount            = playerActiveRaceVehicle.at(0x8AC).as<float>(),
-            .DeformationType              = BPR::DeformationType::VehicleSelect,
-            .VehicleSelectType            = BPR::VehicleSelectType::DontDrop,
-            .VehicleType                  = playerRaceVehicle.at(0xA4).as<BPR::VehicleType>(),
-            .InVehicleSelect              = false,
+            .Position = { 0.0f, 0.0f, 0.0f, 0.0f },
+            .Direction = { 0.0f, 0.0f, 0.0f, 0.0f },
+            .VehicleID = playerRaceVehicle.at(0x68).as<uint64_t>(),
+            .WheelID = playerRaceVehicle.at(0x70).as<uint64_t>(),
+            .PlayerScoringIndex = 8,
+            .DeformationAmount = playerActiveRaceVehicle.at(0x8AC).as<float>(),
+            .DeformationType = BPR::DeformationType::VehicleSelect,
+            .VehicleSelectType = BPR::VehicleSelectType::DontDrop,
+            .VehicleType = playerRaceVehicle.at(0xA4).as<BPR::VehicleType>(),
+            .InVehicleSelect = false,
             .VehicleSelectDontStreamAudio = false,
-            .ResetPlayerCamera            = true,
-            .KeepResetSection             = true,
-            .Unknown1                     = false,
-            .Unknown2                     = 0,
+            .ResetPlayerCamera = true,
+            .KeepResetSection = true,
+            .Unknown1 = false,
+            .Unknown2 = 0,
         };
         BPR::GameActionQueue_AddGameAction(gameActionQueue.GetPointer(), &gameAction, gameAction.ID, sizeof(gameAction));
 
@@ -290,12 +290,12 @@ void VehicleManager::HandleGameStateIO(
         BPR::GameAction_SetPlayerVehicleDriver gameAction =
         {
             .PlayerVehicleDriver = gameModule.at(0x61BCD8 + playerVehicleIndex * 0x4).as<BPR::PlayerVehicleDriver>(),
-            .DriveThruBoxRegion  = {},
-            .MaxResetSpeed       = 0.0f,
-            .IsDriveThru         = false,
+            .DriveThruBoxRegion = {},
+            .MaxResetSpeed = 0.0f,
+            .IsDriveThru = false,
         };
         BPR::GameActionQueue_AddGameAction(gameActionQueue.GetPointer(), &gameAction, gameAction.ID, sizeof(gameAction));
-        
+
         m_ChangeVehicleDriver = false;
     }
 
@@ -303,12 +303,12 @@ void VehicleManager::HandleGameStateIO(
     {
         BPR::GameAction_UpdateVehicleStats gameAction =
         {
-            .Speed          = vehicleData.at(0x99).as<uint8_t>(),
-            .Strength       = vehicleData.at(0x9B).as<uint8_t>(),
+            .Speed = vehicleListEntry.at(0x99).as<uint8_t>(),
+            .Strength = vehicleListEntry.at(0x9B).as<uint8_t>(),
             .BoostLossLevel = gameModule.at(0x40758).as<int32_t>(),
-            .BoostLevel     = gameModule.at(0x40754).as<int32_t>(),
-            .DamageLimit    = vehicleData.at(0x90).as<float>(),
-            .BoostType      = static_cast<BPR::BoostType>(gameModule.at(0x3FFD4).as<int32_t>() - 1),
+            .BoostLevel = gameModule.at(0x40754).as<int32_t>(),
+            .DamageLimit = vehicleListEntry.at(0x90).as<float>(),
+            .BoostType = static_cast<BPR::BoostType>(gameModule.at(0x3FFD4).as<int32_t>() - 1),
         };
         BPR::GameActionQueue_AddGameAction(gameActionQueue.GetPointer(), &gameAction, gameAction.ID, sizeof(gameAction));
 
@@ -341,7 +341,7 @@ void VehicleManager::RenderMenu()
             if (ImGui::BeginListBox("##vehicle-list", ImVec2(-FLT_MIN, 0.0f)))
             {
                 uint64_t vehicleID = playerRaceVehicle.at(0x68).as<uint64_t>();
-                
+
                 for (const Vehicle& vehicle : m_Vehicles)
                 {
                     if (vehicleFilter.PassFilter(vehicle.Name.c_str()))
@@ -371,7 +371,7 @@ void VehicleManager::RenderMenu()
                 ImGui::EndDisabled();
             }
         }
-        
+
         {
             ImGui::SeparatorText("Wheel List");
 
@@ -382,11 +382,11 @@ void VehicleManager::RenderMenu()
             {
                 ImGui::BeginDisabled();
             }
-            
+
             if (ImGui::BeginListBox("##wheel-list", ImVec2(-FLT_MIN, 0.0f)))
             {
                 uint64_t wheelID = playerRaceVehicle.at(0x70).as<uint64_t>();
-                
+
                 for (const Wheel& wheel : m_Wheels)
                 {
                     if (wheelFilter.PassFilter(wheel.Name.c_str()))
@@ -416,7 +416,7 @@ void VehicleManager::RenderMenu()
                 ImGui::EndDisabled();
             }
         }
-        
+
         {
             ImGui::SeparatorText("Misc");
 
@@ -425,7 +425,7 @@ void VehicleManager::RenderMenu()
                 {
                     ImGui::BeginDisabled();
                 }
-            
+
                 if (ImGui::Button("Reload Vehicle"))
                 {
                     m_ReloadVehicle = true;
@@ -453,7 +453,7 @@ void VehicleManager::RenderMenu()
                     "Player",
                     "AI",
                 };
-                if (ImGui::Combo("Vehicle Driver", &gameModule.at(0x61BCD8 + playerVehicleIndex * 0x4).as<int32_t>(), vehicleDriverTypes, IM_ARRAYSIZE(vehicleDriverTypes)))
+                if (ImGui::Combo("Vehicle Driver", &gameModule.at(0x61BCD8 + playerVehicleIndex * 0x4).as<int32_t>(), vehicleDriverTypes, IM_COUNTOF(vehicleDriverTypes)))
                 {
                     m_ChangeVehicleDriver = true;
                 }
@@ -462,7 +462,7 @@ void VehicleManager::RenderMenu()
                 {
                     ImGui::EndDisabled();
                 }
-                
+
                 if (ImGui::Checkbox("Switchable Boost", &m_OverrideSwitchableBoost))
                 {
                     if (m_OverrideSwitchableBoost)
@@ -486,8 +486,8 @@ void VehicleManager::RenderMenu()
                 "Pearlescent",
                 "Special",
                 "Party",
-            };    
-            ImGui::Combo("Color Palette Type", &playerRaceVehicle.at(0x98).as<int32_t>(), colorPaletteTypes, IM_ARRAYSIZE(colorPaletteTypes));
+            };
+            ImGui::Combo("Color Palette Type", &playerRaceVehicle.at(0x98).as<int32_t>(), colorPaletteTypes, IM_COUNTOF(colorPaletteTypes));
             ImGui::InputInt("Color Index", &playerRaceVehicle.at(0x94).as<int32_t>());
 
             ImGui::Separator();
@@ -501,7 +501,7 @@ void VehicleManager::RenderMenu()
 
         {
             ImGui::SeparatorText("Custom Colors");
-            
+
             {
                 if (ImGui::Button("Save##custom-colors-file"))
                 {
@@ -531,7 +531,7 @@ void VehicleManager::RenderMenu()
 
                 ImGui::SameLine();
 
-                ImGui::InputText("Name", name, IM_ARRAYSIZE(name));
+                ImGui::InputText("Name", name, IM_COUNTOF(name));
             }
 
             ImGui::Separator();
@@ -567,7 +567,7 @@ void VehicleManager::RenderMenu()
             ImGui::SeparatorText("Boost");
 
             int32_t& boostType = gameModule.at(0x3FFD4).as<int32_t>();
-            
+
             static constexpr const char* boostTypes[] =
             {
                 "Speed",
@@ -578,7 +578,7 @@ void VehicleManager::RenderMenu()
             };
             if (ImGui::BeginCombo("Boost Type", boostTypes[boostType - 1]))
             {
-                for (int i = 0; i < IM_ARRAYSIZE(boostTypes); ++i)
+                for (int i = 0; i < IM_COUNTOF(boostTypes); ++i)
                 {
                     bool selected = i == (boostType - 1);
                     if (ImGui::Selectable(boostTypes[i], selected))
@@ -587,7 +587,7 @@ void VehicleManager::RenderMenu()
                         m_ChangeBoost = true;
                     }
                 }
-                
+
                 ImGui::EndCombo();
             }
 
@@ -609,7 +609,7 @@ void VehicleManager::LoadVehicles()
     {
         0xA5939AE858360000, // P_EU_AstonMartin_01
     };
-    
+
     Core::Pointer vehicleListResource = Core::Pointer(0x013FC8E0).deref().at(0x68C350).as<void*>(); // BrnResource::VehicleListResource*
 
     std::map<uint64_t, int> colorLiveries;
@@ -617,20 +617,20 @@ void VehicleManager::LoadVehicles()
 
     uint32_t vehiclesCount = vehicleListResource.at(0x0).as<uint32_t>();
     m_Vehicles.reserve(vehiclesCount);
-    
+
     for (uint32_t i = 0; i < vehiclesCount; ++i)
     {
         Core::Pointer vehicleListEntry = vehicleListResource.at(0x4).deref().at(i * 0x108); // BrnResource::VehicleListEntry*
 
         uint64_t vehicleID = vehicleListEntry.at(0x0).as<uint64_t>();
-        
+
         auto it = std::find(std::begin(disallowedVehicleIDs), std::end(disallowedVehicleIDs), vehicleID);
         if (it == std::end(disallowedVehicleIDs))
         {
             m_Vehicles.push_back(
                 Vehicle
                 {
-                    .ID   = vehicleID,
+                    .ID = vehicleID,
                     .Name = CreateVehicleName(vehicleListEntry, colorLiveries, communityLiveries),
                 }
             );
@@ -644,7 +644,7 @@ void VehicleManager::LoadWheels()
 
     uint32_t wheelsCount = wheelListResource.at(0x0).as<uint32_t>();
     m_Wheels.reserve(wheelsCount);
-    
+
     for (uint32_t i = 0; i < wheelsCount; ++i)
     {
         Core::Pointer wheelListEntry = wheelListResource.at(0x4).deref().at(i * 0x48); // BrnResource::WheelListEntry*
@@ -654,7 +654,7 @@ void VehicleManager::LoadWheels()
         m_Wheels.push_back(
             Wheel
             {
-                .ID   = wheelId,
+                .ID = wheelId,
                 .Name = CreateWheelName(wheelListEntry),
             }
         );
@@ -706,6 +706,7 @@ void VehicleManager::SetOverriddenColorFromCustomColor(const CustomColorsFile::C
         output.x = input[0];
         output.y = input[1];
         output.z = input[2];
+
         return output;
     };
 
@@ -723,16 +724,17 @@ void VehicleManager::AddOverriddenColorToCustomColorsFile(const char* name)
         output[0] = input.x;
         output[1] = input.y;
         output[2] = input.z;
+
         return output;
     };
-    
+
     m_CustomColorsFile.AddCustomColor(
         CustomColorsFile::CustomColor
         {
-            .Name                = name,
-            .PaintColor          = convert(m_OverridenPaintColor),
+            .Name = name,
+            .PaintColor = convert(m_OverridenPaintColor),
             .PaintColorIntensity = convert(m_OverridenPaintColorIntensity),
-            .PearlColor          = convert(m_OverridenPearlColor),
+            .PearlColor = convert(m_OverridenPearlColor),
             .PearlColorIntensity = convert(m_OverridenPearlColorIntensity),
         }
     );
